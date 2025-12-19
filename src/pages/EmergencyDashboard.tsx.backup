@@ -1,0 +1,557 @@
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import { Button, Card, CardContent, Input } from '../components/ui';
+import { AlertTriangle, Search, CheckCircle2, Home, Siren } from 'lucide-react';
+import type { Household, DisasterEvent, DisasterImpact } from '../types';
+
+export default function EmergencyDashboard() {
+    const [searchTerm, setSearchTerm] = useState('');
+    const [activeEvent, setActiveEvent] = useState<DisasterEvent | null>(null);
+    const [allEvents, setAllEvents] = useState<DisasterEvent[]>([]);
+    const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+    const [households, setHouseholds] = useState<Household[]>([]);
+    const [impacts, setImpacts] = useState<Record<string, DisasterImpact>>({});
+    const [isLoading, setIsLoading] = useState(true);
+    const [editingImpact, setEditingImpact] = useState<DisasterImpact | null>(null);
+
+    // Get the event we're currently viewing (selected or active)
+    const viewingEvent = selectedEventId
+        ? allEvents.find(e => e.id === selectedEventId) || activeEvent
+        : activeEvent;
+
+    useEffect(() => {
+        fetchInitialData();
+    }, []);
+
+    const fetchInitialData = async () => {
+        setIsLoading(true);
+        try {
+            // 1. Get All Events (both active and inactive)
+            const { data: allEventsData } = await supabase
+                .from('disaster_events')
+                .select('*')
+                .order('created_at', { ascending: false });
+
+            if (allEventsData) {
+                setAllEvents(allEventsData);
+
+                // Find the most recent active event
+                const activeEventData = allEventsData.find(e => e.is_active);
+                setActiveEvent(activeEventData || null);
+
+                // Determine which event to load data for
+                const eventToLoad = selectedEventId
+                    ? allEventsData.find(e => e.id === selectedEventId)
+                    : activeEventData;
+
+                if (eventToLoad) {
+
+                    // 2. Get Households
+                    const { data: hhData } = await supabase
+                        .from('households')
+                        .select('id, head_full_name, gs_division, address, phone_primary')
+                        .order('gs_division', { ascending: true });
+
+                    if (hhData) setHouseholds(hhData as unknown as Household[]);
+
+                    // 3. Get Existing Impacts for this event
+                    const { data: impactData } = await supabase
+                        .from('disaster_impacts')
+                        .select('*')
+                        .eq('event_id', eventToLoad.id);
+
+                    if (impactData) {
+                        const impactMap: Record<string, DisasterImpact> = {};
+                        impactData.forEach(item => {
+                            impactMap[item.household_id] = item;
+                        });
+                        setImpacts(impactMap);
+                    }
+                } else {
+                    setActiveEvent(null);
+                }
+            }
+        };
+
+        const toggleStatus = async (householdId: string, isAffected: boolean) => {
+            if (!activeEvent) return;
+
+            try {
+                const { data } = await supabase
+                    .from('disaster_impacts')
+                    .upsert({
+                        event_id: activeEvent.id,
+                        household_id: householdId,
+                        is_affected: isAffected,
+                        updated_at: new Date().toISOString()
+                    }, { onConflict: 'event_id, household_id' })
+                    .select()
+                    .single();
+
+                if (data) {
+                    setImpacts(prev => ({
+                        ...prev,
+                        [householdId]: data
+                    }));
+                }
+            } catch (error) {
+                console.error("Error updating status", error);
+            }
+        };
+
+        const saveDamageDetails = async (updates: Partial<DisasterImpact>) => {
+            if (!activeEvent || !editingImpact) return;
+
+            try {
+                console.log('Saving damage details:', updates);
+
+                const { data, error } = await supabase
+                    .from('disaster_impacts')
+                    .update({
+                        damage_agriculture: updates.damage_agriculture || false,
+                        damage_livestock: updates.damage_livestock || false,
+                        damage_buildings: updates.damage_buildings || false,
+                        damage_household_items: updates.damage_household_items || false,
+                        damage_vehicles: updates.damage_vehicles || false,
+                        damage_documents: updates.damage_documents || false,
+                        damage_other: updates.damage_other || false,
+                        updated_at: new Date().toISOString()
+                    })
+                    .eq('id', editingImpact.id)
+                    .select()
+                    .single();
+
+                if (error) {
+                    console.error('Database error:', error);
+                    alert(`Error saving damage details: ${error.message}`);
+                    return;
+                }
+
+                if (data) {
+                    console.log('Saved successfully:', data);
+                    setImpacts(prev => ({
+                        ...prev,
+                        [data.household_id]: data
+                    }));
+                    setEditingImpact(null);
+                    alert('Damage details saved successfully!');
+                }
+            } catch (error: any) {
+                console.error("Error updating damage details", error);
+                alert(`Failed to save: ${error.message || 'Unknown error'}`);
+            }
+        };
+
+        const createEvent = async () => {
+            const name = prompt("Enter name for the new Disaster Event (e.g. 'Flood Dec 2025'):");
+            if (!name) return;
+
+            const keepOthersActive = confirm("Keep other events active? (Click OK to keep, Cancel to deactivate others)");
+
+            try {
+                if (!keepOthersActive) {
+                    await supabase.from('disaster_events').update({ is_active: false }).neq('id', '00000000-0000-0000-0000-000000000000');
+                }
+
+                const { data } = await supabase
+                    .from('disaster_events')
+                    .insert({ name, is_active: true })
+                    .select()
+                    .single();
+
+                if (data) {
+                    setActiveEvent(data);
+                    fetchInitialData();
+                }
+            } catch (error) {
+                console.error("Error fetching initial data:", error);
+                alert("Failed to load initial data.");
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        const toggleStatus = async (householdId: string, isAffected: boolean) => {
+            if (!activeEvent) return;
+
+            try {
+                const { data } = await supabase
+                    .from('disaster_impacts')
+                    .upsert({
+                        event_id: activeEvent.id,
+                        household_id: householdId,
+                        is_affected: isAffected,
+                        updated_at: new Date().toISOString()
+                    }, { onConflict: 'event_id, household_id' })
+                    .select()
+                    .single();
+
+                if (data) {
+                    setImpacts(prev => ({
+                        ...prev,
+                        [householdId]: data
+                    }));
+                }
+            } catch (error) {
+                console.error("Error updating status", error);
+            }
+        };
+
+        const saveDamageDetails = async (updates: Partial<DisasterImpact>) => {
+            if (!activeEvent || !editingImpact) return;
+
+            try {
+                console.log('Saving damage details:', updates);
+
+                const { data, error } = await supabase
+                    .from('disaster_impacts')
+                    .update({
+                        damage_agriculture: updates.damage_agriculture || false,
+                        damage_livestock: updates.damage_livestock || false,
+                        damage_buildings: updates.damage_buildings || false,
+                        damage_household_items: updates.damage_household_items || false,
+                        damage_vehicles: updates.damage_vehicles || false,
+                        damage_documents: updates.damage_documents || false,
+                        damage_other: updates.damage_other || false,
+                        updated_at: new Date().toISOString()
+                    })
+                    .eq('id', editingImpact.id)
+                    .select()
+                    .single();
+
+                if (error) {
+                    console.error('Database error:', error);
+                    alert(`Error saving damage details: ${error.message}`);
+                    return;
+                }
+
+                if (data) {
+                    console.log('Saved successfully:', data);
+                    setImpacts(prev => ({
+                        ...prev,
+                        [data.household_id]: data
+                    }));
+                    setEditingImpact(null);
+                    alert('Damage details saved successfully!');
+                }
+            } catch (error: any) {
+                console.error("Error updating damage details", error);
+                alert(`Failed to save: ${error.message || 'Unknown error'}`);
+            }
+        };
+
+        const createEvent = async () => {
+            const name = prompt("Enter name for the new Disaster Event (e.g. 'Flood Dec 2025'):");
+            if (!name) return;
+
+            const keepOthersActive = confirm("Keep other events active? (Click OK to keep, Cancel to deactivate others)");
+
+            try {
+                if (!keepOthersActive) {
+                    await supabase.from('disaster_events').update({ is_active: false }).neq('id', '00000000-0000-0000-0000-000000000000');
+                }
+
+                const { data } = await supabase
+                    .from('disaster_events')
+                    .insert({ name, is_active: true })
+                    .select()
+                    .single();
+
+                if (data) {
+                    setActiveEvent(data);
+                    fetchInitialData();
+                }
+            } catch (error) {
+                alert("Failed to create event");
+            }
+        };
+
+        const exportToCSV = async () => {
+            if (!viewingEvent) return;
+
+            try {
+                // Fetch all impacts with household details
+                const { data: impactsData } = await supabase
+                    .from('disaster_impacts')
+                    .select(`
+                    *,
+                    households (
+                        head_full_name,
+                        gs_division,
+                        phone_primary,
+                        address
+                    )
+                `)
+                const confirmed = confirm(`Are you sure you want to close "${activeEvent.name}"? You can still export data after closing.`);
+                if (!confirmed) return;
+
+                try {
+                    const { error } = await supabase
+                        .from('disaster_events')
+                        .update({ is_active: false })
+                        .eq('id', activeEvent.id);
+
+                    if (error) throw error;
+
+                    alert('Event closed successfully');
+                    setActiveEvent(null);
+                    fetchInitialData();
+                } catch (error) {
+                    alert('Failed to close event');
+                }
+            };
+
+            const filteredHouseholds = households.filter(h =>
+                h.head_full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                h.gs_division.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                h.phone_primary.includes(searchTerm)
+            );
+
+            if (isLoading) return <div className="p-8 text-center">Loading Emergency Data...</div>;
+
+            if (!activeEvent) {
+                return (
+                    <div className="container mx-auto p-4 flex flex-col items-center justify-center min-h-[50vh]">
+                        <Link to="/dashboard" className="self-start mb-6">
+                            <Button variant="outline" size="sm" className="gap-2">
+                                <Home className="h-4 w-4" /> Back
+                            </Button>
+                        </Link>
+                        <div className="text-center space-y-4">
+                            <Siren className="h-16 w-16 text-slate-300 mx-auto" />
+                            <h2 className="text-2xl font-bold text-slate-700">No Active Disaster Event</h2>
+                            <p className="text-slate-500 max-w-md">To start Emergency Mode, you need to create an active event (e.g., Flood, Cyclone).</p>
+                            <Button onClick={createEvent} className="bg-red-600 hover:bg-red-700 text-white">
+                                Create New Disaster Event
+                            </Button>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="container mx-auto p-4 pb-20 max-w-2xl">
+                    <div className="mb-6">
+                        <div className="flex justify-between items-center mb-3">
+                            <Link to="/dashboard">
+                                <Button variant="outline" size="sm" className="gap-2 text-slate-600">
+                                    <Home className="h-4 w-4" /> Back
+                                </Button>
+                            </Link>
+                            <div className="text-right">
+                                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Event</span>
+                                <h1 className="text-xl font-bold text-red-600 flex items-center justify-end gap-2">
+                                    <AlertTriangle className="h-5 w-5" /> {activeEvent.name}
+                                </h1>
+                            </div>
+                        </div>
+                        <div className="flex gap-2 justify-end">
+                            <Button
+                                onClick={exportToCSV}
+                                size="sm"
+                                variant="outline"
+                                className="text-green-700 border-green-300 hover:bg-green-50"
+                            >
+                                📥 Export CSV
+                            </Button>
+                            <Button
+                                onClick={createEvent}
+                                size="sm"
+                                variant="outline"
+                                className="text-blue-700 border-blue-300 hover:bg-blue-50"
+                            >
+                                + New Event
+                            </Button>
+                            <Button
+                                onClick={closeEvent}
+                                size="sm"
+                                variant="outline"
+                                className="text-slate-700 border-slate-300 hover:bg-slate-50"
+                            >
+                                Close Event
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div className="sticky top-0 bg-white z-10 pb-4 pt-2">
+                        <div className="relative">
+                            <Search className="absolute left-3 top-3 h-5 w-5 text-slate-400" />
+                            <Input
+                                placeholder="Search Name, GS, or Phone..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-10 h-12 text-lg shadow-sm"
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 mt-4">
+                            <div className="bg-red-50 p-3 rounded-lg border border-red-100 text-center">
+                                <div className="text-2xl font-bold text-red-600">
+                                    {Object.values(impacts).filter(i => i.is_affected).length}
+                                </div>
+                                <div className="text-xs font-semibold text-red-800 uppercase">Affected</div>
+                            </div>
+                            <div className="bg-green-50 p-3 rounded-lg border border-green-100 text-center">
+                                <div className="text-2xl font-bold text-green-600">
+                                    {households.length - Object.values(impacts).filter(i => i.is_affected).length}
+                                </div>
+                                <div className="text-xs font-semibold text-green-800 uppercase">Safe / Unknown</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="space-y-3 mt-4">
+                        {filteredHouseholds.map(hh => {
+                            const isAffected = impacts[hh.id]?.is_affected;
+                            const isEditing = editingImpact?.household_id === hh.id;
+
+                            return (
+                                <Card key={hh.id} className={`border ${isAffected ? 'border-red-200 bg-red-50' : 'border-slate-200'}`}>
+                                    <CardContent className="p-4">
+                                        <div className="flex justify-between items-center">
+                                            <div>
+                                                <h3 className="font-bold text-slate-900">{hh.head_full_name}</h3>
+                                                <p className="text-sm text-slate-500">{hh.gs_division} • {hh.phone_primary}</p>
+                                                <p className="text-xs text-slate-400 truncate max-w-[200px]">{hh.address}</p>
+                                            </div>
+
+                                            <div className="flex gap-2">
+                                                <button
+                                                    onClick={() => toggleStatus(hh.id, true)}
+                                                    className={`p-3 rounded-full transition-all ${isAffected
+                                                        ? 'bg-red-600 text-white shadow-md scale-110'
+                                                        : 'bg-slate-100 text-slate-400 hover:bg-red-100 hover:text-red-500'
+                                                        }`}
+                                                >
+                                                    <AlertTriangle className="h-6 w-6" />
+                                                </button>
+                                                <button
+                                                    onClick={() => toggleStatus(hh.id, false)}
+                                                    className={`p-3 rounded-full transition-all ${!isAffected && impacts[hh.id]
+                                                        ? 'bg-green-600 text-white shadow-md'
+                                                        : 'bg-slate-100 text-slate-400 hover:bg-green-100 hover:text-green-500'
+                                                        }`}
+                                                >
+                                                    <CheckCircle2 className="h-6 w-6" />
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {/* Display saved damage details */}
+                                        {isAffected && impacts[hh.id] && !isEditing && (
+                                            <>
+                                                {(impacts[hh.id].damage_agriculture ||
+                                                    impacts[hh.id].damage_livestock ||
+                                                    impacts[hh.id].damage_buildings ||
+                                                    impacts[hh.id].damage_household_items ||
+                                                    impacts[hh.id].damage_vehicles ||
+                                                    impacts[hh.id].damage_documents ||
+                                                    impacts[hh.id].damage_other) && (
+                                                        <div className="mt-3 pt-3 border-t border-red-100">
+                                                            <p className="text-xs font-semibold text-red-700 mb-2">Reported Damages:</p>
+                                                            <div className="flex flex-wrap gap-1.5">
+                                                                {impacts[hh.id].damage_agriculture && (
+                                                                    <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">🌾 Agriculture</span>
+                                                                )}
+                                                                {impacts[hh.id].damage_livestock && (
+                                                                    <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">🐄 Livestock</span>
+                                                                )}
+                                                                {impacts[hh.id].damage_buildings && (
+                                                                    <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">🏠 Buildings</span>
+                                                                )}
+                                                                {impacts[hh.id].damage_household_items && (
+                                                                    <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">🪑 Household Items</span>
+                                                                )}
+                                                                {impacts[hh.id].damage_vehicles && (
+                                                                    <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">🚗 Vehicles</span>
+                                                                )}
+                                                                {impacts[hh.id].damage_documents && (
+                                                                    <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">📄 Documents</span>
+                                                                )}
+                                                                {impacts[hh.id].damage_other && (
+                                                                    <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">⚠️ Other</span>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                <div className="mt-4 pt-4 border-t border-red-100">
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        className="w-full bg-white text-red-600 border-red-200 hover:bg-red-50"
+                                                        onClick={() => setEditingImpact(impacts[hh.id])}
+                                                    >
+                                                        {(impacts[hh.id].damage_agriculture ||
+                                                            impacts[hh.id].damage_livestock ||
+                                                            impacts[hh.id].damage_buildings ||
+                                                            impacts[hh.id].damage_household_items ||
+                                                            impacts[hh.id].damage_vehicles ||
+                                                            impacts[hh.id].damage_documents ||
+                                                            impacts[hh.id].damage_other)
+                                                            ? 'Edit Damage Details'
+                                                            : 'Report Specific Damages'}
+                                                    </Button>
+                                                </div>
+                                            </>
+                                        )}
+                                    </CardContent>
+
+                                    {isEditing && (
+                                        <div className="p-4 bg-white border-t border-red-100 rounded-b-lg space-y-3 shadow-inner">
+                                            <h4 className="font-semibold text-sm text-slate-700">Select Damaged Property:</h4>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                {[
+                                                    { key: 'damage_agriculture', label: 'Agriculture' },
+                                                    { key: 'damage_livestock', label: 'Livestock' },
+                                                    { key: 'damage_buildings', label: 'Buildings/House' },
+                                                    { key: 'damage_household_items', label: 'Household Items' },
+                                                    { key: 'damage_vehicles', label: 'Vehicles' },
+                                                    { key: 'damage_documents', label: 'Documents' },
+                                                    { key: 'damage_other', label: 'Other' },
+                                                ].map((item) => (
+                                                    <label key={item.key} className="flex items-center space-x-2 p-2 rounded border border-slate-100 hover:bg-slate-50 cursor-pointer">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={!!(editingImpact as any)[item.key]}
+                                                            onChange={(e) => {
+                                                                const newVal = e.target.checked;
+                                                                setEditingImpact(prev => prev ? ({ ...prev, [item.key]: newVal }) : null);
+                                                            }}
+                                                            className="rounded text-red-600 focus:ring-red-500"
+                                                        />
+                                                        <span className="text-sm text-slate-700">{item.label}</span>
+                                                    </label>
+                                                ))}
+                                            </div>
+                                            <div className="flex justify-end gap-2 pt-2">
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    onClick={() => setEditingImpact(null)}
+                                                >
+                                                    Cancel
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    className="bg-red-600 hover:bg-red-700 text-white"
+                                                    onClick={() => saveDamageDetails(editingImpact)}
+                                                >
+                                                    Save Details
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </Card>
+                            )
+                        })}
+
+                        {filteredHouseholds.length === 0 && (
+                            <div className="text-center py-10 text-slate-500">
+                                No households found matching "{searchTerm}"
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )
+        }
