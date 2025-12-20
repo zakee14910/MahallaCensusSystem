@@ -133,12 +133,19 @@ create table disaster_impacts (
   
   -- Detailed Damage Tracking
   damage_agriculture boolean default false,
+  damage_agriculture_details text,
   damage_livestock boolean default false,
+  damage_livestock_details text,
   damage_buildings boolean default false,
+  damage_buildings_details text,
   damage_household_items boolean default false,
+  damage_household_items_details text,
   damage_vehicles boolean default false,
+  damage_vehicles_details text,
   damage_documents boolean default false,
+  damage_documents_details text,
   damage_other boolean default false,
+  damage_other_details text,
   
   damage_description text,
   

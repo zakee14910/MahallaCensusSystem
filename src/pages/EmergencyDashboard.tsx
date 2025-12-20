@@ -118,12 +118,19 @@ export default function EmergencyDashboard() {
                 .from('disaster_impacts')
                 .update({
                     damage_agriculture: updates.damage_agriculture || false,
+                    damage_agriculture_details: updates.damage_agriculture_details || '',
                     damage_livestock: updates.damage_livestock || false,
+                    damage_livestock_details: updates.damage_livestock_details || '',
                     damage_buildings: updates.damage_buildings || false,
+                    damage_buildings_details: updates.damage_buildings_details || '',
                     damage_household_items: updates.damage_household_items || false,
+                    damage_household_items_details: updates.damage_household_items_details || '',
                     damage_vehicles: updates.damage_vehicles || false,
+                    damage_vehicles_details: updates.damage_vehicles_details || '',
                     damage_documents: updates.damage_documents || false,
+                    damage_documents_details: updates.damage_documents_details || '',
                     damage_other: updates.damage_other || false,
+                    damage_other_details: updates.damage_other_details || '',
                     updated_at: new Date().toISOString()
                 })
                 .eq('id', editingImpact.id)
@@ -208,10 +215,10 @@ export default function EmergencyDashboard() {
                 'Agriculture',
                 'Livestock',
                 'Buildings',
-                'Household Items',
-                'Vehicles',
-                'Documents',
-                'Other'
+                'Household Items', 'Household Items Details',
+                'Vehicles', 'Vehicles Details',
+                'Documents', 'Documents Details',
+                'Other', 'Other Details'
             ];
 
             const rows = impactsData.map(impact => [
@@ -220,12 +227,19 @@ export default function EmergencyDashboard() {
                 (impact.households as any)?.phone_primary || '',
                 (impact.households as any)?.address || '',
                 impact.damage_agriculture ? 'Yes' : 'No',
+                impact.damage_agriculture_details || '',
                 impact.damage_livestock ? 'Yes' : 'No',
+                impact.damage_livestock_details || '',
                 impact.damage_buildings ? 'Yes' : 'No',
+                impact.damage_buildings_details || '',
                 impact.damage_household_items ? 'Yes' : 'No',
+                impact.damage_household_items_details || '',
                 impact.damage_vehicles ? 'Yes' : 'No',
+                impact.damage_vehicles_details || '',
                 impact.damage_documents ? 'Yes' : 'No',
-                impact.damage_other ? 'Yes' : 'No'
+                impact.damage_documents_details || '',
+                impact.damage_other ? 'Yes' : 'No',
+                impact.damage_other_details || ''
             ]);
 
             const csvContent = [
@@ -480,25 +494,46 @@ export default function EmergencyDashboard() {
                                                     <p className="text-xs font-semibold text-red-700 mb-2">Reported Damages:</p>
                                                     <div className="flex flex-wrap gap-1.5">
                                                         {impacts[hh.id].damage_agriculture && (
-                                                            <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">🌾 Agriculture</span>
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full w-fit">🌾 Agriculture</span>
+                                                                {impacts[hh.id].damage_agriculture_details && <span className="text-[10px] text-red-600 ml-2 italic">{impacts[hh.id].damage_agriculture_details}</span>}
+                                                            </div>
                                                         )}
                                                         {impacts[hh.id].damage_livestock && (
-                                                            <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">🐄 Livestock</span>
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full w-fit">🐄 Livestock</span>
+                                                                {impacts[hh.id].damage_livestock_details && <span className="text-[10px] text-red-600 ml-2 italic">{impacts[hh.id].damage_livestock_details}</span>}
+                                                            </div>
                                                         )}
                                                         {impacts[hh.id].damage_buildings && (
-                                                            <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">🏠 Buildings</span>
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full w-fit">🏠 Buildings</span>
+                                                                {impacts[hh.id].damage_buildings_details && <span className="text-[10px] text-red-600 ml-2 italic">{impacts[hh.id].damage_buildings_details}</span>}
+                                                            </div>
                                                         )}
                                                         {impacts[hh.id].damage_household_items && (
-                                                            <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">🪑 Household Items</span>
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full w-fit">🪑 Household Items</span>
+                                                                {impacts[hh.id].damage_household_items_details && <span className="text-[10px] text-red-600 ml-2 italic">{impacts[hh.id].damage_household_items_details}</span>}
+                                                            </div>
                                                         )}
                                                         {impacts[hh.id].damage_vehicles && (
-                                                            <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">🚗 Vehicles</span>
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full w-fit">🚗 Vehicles</span>
+                                                                {impacts[hh.id].damage_vehicles_details && <span className="text-[10px] text-red-600 ml-2 italic">{impacts[hh.id].damage_vehicles_details}</span>}
+                                                            </div>
                                                         )}
                                                         {impacts[hh.id].damage_documents && (
-                                                            <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">📄 Documents</span>
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full w-fit">📄 Documents</span>
+                                                                {impacts[hh.id].damage_documents_details && <span className="text-[10px] text-red-600 ml-2 italic">{impacts[hh.id].damage_documents_details}</span>}
+                                                            </div>
                                                         )}
                                                         {impacts[hh.id].damage_other && (
-                                                            <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full">⚠️ Other</span>
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full w-fit">⚠️ Other</span>
+                                                                {impacts[hh.id].damage_other_details && <span className="text-[10px] text-red-600 ml-2 italic">{impacts[hh.id].damage_other_details}</span>}
+                                                            </div>
                                                         )}
                                                     </div>
                                                 </div>
@@ -540,18 +575,31 @@ export default function EmergencyDashboard() {
                                             { key: 'damage_documents', label: 'Documents' },
                                             { key: 'damage_other', label: 'Other' },
                                         ].map((item) => (
-                                            <label key={item.key} className="flex items-center space-x-2 p-2 rounded border border-slate-100 hover:bg-slate-50 cursor-pointer">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={!!(editingImpact as any)[item.key]}
-                                                    onChange={(e) => {
-                                                        const newVal = e.target.checked;
-                                                        setEditingImpact(prev => prev ? ({ ...prev, [item.key]: newVal }) : null);
-                                                    }}
-                                                    className="rounded text-red-600 focus:ring-red-500"
-                                                />
-                                                <span className="text-sm text-slate-700">{item.label}</span>
-                                            </label>
+                                            <div key={item.key} className="space-y-1">
+                                                <label className="flex items-center space-x-2 p-2 rounded border border-slate-100 hover:bg-slate-50 cursor-pointer">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={!!(editingImpact as any)[item.key]}
+                                                        onChange={(e) => {
+                                                            const newVal = e.target.checked;
+                                                            setEditingImpact(prev => prev ? ({ ...prev, [item.key]: newVal }) : null);
+                                                        }}
+                                                        className="rounded text-red-600 focus:ring-red-500"
+                                                    />
+                                                    <span className="text-sm text-slate-700">{item.label}</span>
+                                                </label>
+                                                {!!(editingImpact as any)[item.key] && (
+                                                    <Input
+                                                        placeholder="Brief details..."
+                                                        value={(editingImpact as any)[`${item.key}_details`] || ''}
+                                                        onChange={(e) => {
+                                                            const newVal = e.target.value;
+                                                            setEditingImpact(prev => prev ? ({ ...prev, [`${item.key}_details`]: newVal }) : null);
+                                                        }}
+                                                        className="h-8 text-xs ml-6 w-[calc(100%-1.5rem)]"
+                                                    />
+                                                )}
+                                            </div>
                                         ))}
                                     </div>
                                     <div className="flex justify-end gap-2 pt-2">

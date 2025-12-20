@@ -119,12 +119,19 @@ export type DisasterImpact = {
     needs_shelter: boolean;
 
     damage_agriculture?: boolean;
+    damage_agriculture_details?: string;
     damage_livestock?: boolean;
+    damage_livestock_details?: string;
     damage_buildings?: boolean;
+    damage_buildings_details?: string;
     damage_household_items?: boolean;
+    damage_household_items_details?: string;
     damage_vehicles?: boolean;
+    damage_vehicles_details?: string;
     damage_documents?: boolean;
+    damage_documents_details?: string;
     damage_other?: boolean;
+    damage_other_details?: string;
 
     damage_description?: string;
 };
