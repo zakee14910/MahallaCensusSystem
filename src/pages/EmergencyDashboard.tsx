@@ -14,6 +14,7 @@ export default function EmergencyDashboard() {
     const [impacts, setImpacts] = useState<Record<string, DisasterImpact>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [editingImpact, setEditingImpact] = useState<DisasterImpact | null>(null);
+    const [filterDamageType, setFilterDamageType] = useState<string>('');
 
     // Get the event we're currently viewing (selected or active)
     const viewingEvent = selectedEventId
@@ -184,11 +185,11 @@ export default function EmergencyDashboard() {
         }
     };
 
-    const exportToCSV = async () => {
+    const exportToCSV = async (filtered: boolean = false) => {
         if (!viewingEvent) return;
 
         try {
-            const { data: impactsData } = await supabase
+            let query = supabase
                 .from('disaster_impacts')
                 .select(`
                     *,
@@ -202,66 +203,91 @@ export default function EmergencyDashboard() {
                 .eq('event_id', viewingEvent.id)
                 .eq('is_affected', true);
 
+            // Apply filters if requested
+            if (filtered) {
+                // If there's a search term, we use the frontend data because complex search + damage filter 
+                // is easier to handle from the already fetched households and impacts.
+                if (searchTerm.trim() || filterDamageType) {
+                    const impactedData = filteredHouseholds
+                        .filter(h => impacts[h.id]?.is_affected)
+                        .map(h => ({
+                            ...impacts[h.id],
+                            households: h
+                        }));
+
+                    downloadCSV(impactedData, true);
+                    return;
+                }
+            }
+
+            const { data: impactsData, error } = await query;
+
+            if (error) throw error;
+
             if (!impactsData || impactsData.length === 0) {
                 alert('No affected households to export');
                 return;
             }
 
-            const headers = [
-                'Name',
-                'GS Division',
-                'Phone',
-                'Address',
-                'Agriculture',
-                'Livestock',
-                'Buildings',
-                'Household Items', 'Household Items Details',
-                'Vehicles', 'Vehicles Details',
-                'Documents', 'Documents Details',
-                'Other', 'Other Details'
-            ];
-
-            const rows = impactsData.map(impact => [
-                (impact.households as any)?.head_full_name || '',
-                (impact.households as any)?.gs_division || '',
-                (impact.households as any)?.phone_primary || '',
-                (impact.households as any)?.address || '',
-                impact.damage_agriculture ? 'Yes' : 'No',
-                impact.damage_agriculture_details || '',
-                impact.damage_livestock ? 'Yes' : 'No',
-                impact.damage_livestock_details || '',
-                impact.damage_buildings ? 'Yes' : 'No',
-                impact.damage_buildings_details || '',
-                impact.damage_household_items ? 'Yes' : 'No',
-                impact.damage_household_items_details || '',
-                impact.damage_vehicles ? 'Yes' : 'No',
-                impact.damage_vehicles_details || '',
-                impact.damage_documents ? 'Yes' : 'No',
-                impact.damage_documents_details || '',
-                impact.damage_other ? 'Yes' : 'No',
-                impact.damage_other_details || ''
-            ]);
-
-            const csvContent = [
-                headers.join(','),
-                ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
-            ].join('\n');
-
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const link = document.createElement('a');
-            const url = URL.createObjectURL(blob);
-            link.setAttribute('href', url);
-            link.setAttribute('download', `${viewingEvent.name.replace(/\s+/g, '_')}_Emergency_Data.csv`);
-            link.style.visibility = 'hidden';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-
-            alert('CSV exported successfully!');
+            downloadCSV(impactsData, filtered);
         } catch (error) {
             console.error('Export error:', error);
             alert('Failed to export CSV');
         }
+    };
+
+    const downloadCSV = (data: any[], filtered: boolean) => {
+        if (!viewingEvent) return;
+        const headers = [
+            'Name',
+            'GS Division',
+            'Phone',
+            'Address',
+            'Agriculture', 'Agriculture Details',
+            'Livestock', 'Livestock Details',
+            'Buildings', 'Buildings Details',
+            'Household Items', 'Household Items Details',
+            'Vehicles', 'Vehicles Details',
+            'Documents', 'Documents Details',
+            'Other', 'Other Details'
+        ];
+
+        const rows = data.map(impact => [
+            (impact.households as any)?.head_full_name || '',
+            (impact.households as any)?.gs_division || '',
+            (impact.households as any)?.phone_primary || '',
+            (impact.households as any)?.address || '',
+            impact.damage_agriculture ? 'Yes' : 'No',
+            impact.damage_agriculture_details || '',
+            impact.damage_livestock ? 'Yes' : 'No',
+            impact.damage_livestock_details || '',
+            impact.damage_buildings ? 'Yes' : 'No',
+            impact.damage_buildings_details || '',
+            impact.damage_household_items ? 'Yes' : 'No',
+            impact.damage_household_items_details || '',
+            impact.damage_vehicles ? 'Yes' : 'No',
+            impact.damage_vehicles_details || '',
+            impact.damage_documents ? 'Yes' : 'No',
+            impact.damage_documents_details || '',
+            impact.damage_other ? 'Yes' : 'No',
+            impact.damage_other_details || ''
+        ]);
+
+        const csvContent = [
+            headers.join(','),
+            ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+        ].join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.setAttribute('href', url);
+        link.setAttribute('download', `${filtered ? 'Filtered_' : ''}${viewingEvent.name.replace(/\s+/g, '_')}_Emergency_Data.csv`);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        alert('CSV exported successfully!');
     };
 
     const closeEvent = async () => {
@@ -307,11 +333,21 @@ export default function EmergencyDashboard() {
         }
     };
 
-    const filteredHouseholds = households.filter(h =>
-        h.head_full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        h.gs_division.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        h.phone_primary.includes(searchTerm)
-    );
+    const filteredHouseholds = households.filter(h => {
+        const matchesSearch = h.head_full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            h.gs_division.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            h.phone_primary.includes(searchTerm);
+
+        if (!matchesSearch) return false;
+
+        if (filterDamageType) {
+            const impact = impacts[h.id];
+            if (!impact || !impact.is_affected) return false;
+            return !!(impact as any)[filterDamageType];
+        }
+
+        return true;
+    });
 
     if (isLoading) return <div className="p-8 text-center">Loading Emergency Data...</div>;
 
@@ -376,13 +412,23 @@ export default function EmergencyDashboard() {
 
                 <div className="flex gap-2 justify-end">
                     <Button
-                        onClick={exportToCSV}
+                        onClick={() => exportToCSV(false)}
                         size="sm"
                         variant="outline"
                         className="text-green-700 border-green-300 hover:bg-green-50"
                     >
-                        📥 Export CSV
+                        📥 Export All
                     </Button>
+                    {(searchTerm || filterDamageType) && (
+                        <Button
+                            onClick={() => exportToCSV(true)}
+                            size="sm"
+                            variant="outline"
+                            className="bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
+                        >
+                            🔍 Export Filtered
+                        </Button>
+                    )}
                     <Button
                         onClick={createEvent}
                         size="sm"
@@ -422,6 +468,23 @@ export default function EmergencyDashboard() {
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="pl-10 h-12 text-lg shadow-sm"
                     />
+                </div>
+
+                <div className="mt-3">
+                    <select
+                        value={filterDamageType}
+                        onChange={(e) => setFilterDamageType(e.target.value)}
+                        className="w-full p-2 border border-slate-300 rounded-md text-sm bg-white h-10 shadow-sm focus:ring-2 focus:ring-red-500 transition-all font-medium"
+                    >
+                        <option value="">Filter by Damaged Property (All)</option>
+                        <option value="damage_agriculture">🌾 Agriculture</option>
+                        <option value="damage_livestock">🐄 Livestock</option>
+                        <option value="damage_buildings">🏠 Buildings/House</option>
+                        <option value="damage_household_items">🪑 Household Items</option>
+                        <option value="damage_vehicles">🚗 Vehicles</option>
+                        <option value="damage_documents">📄 Documents</option>
+                        <option value="damage_other">⚠️ Other</option>
+                    </select>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4 mt-4">
