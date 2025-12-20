@@ -16,10 +16,11 @@ export default function Dashboard() {
     const [searchQuery, setSearchQuery] = useState('');
     const [filterIncome, setFilterIncome] = useState('');
     const [filterGS, setFilterGS] = useState('');
+    const [filterGender, setFilterGender] = useState('');
 
     useEffect(() => {
         fetchData();
-    }, [filterIncome, filterGS]); // Re-fetch when filters change
+    }, [filterIncome, filterGS, filterGender]); // Re-fetch when filters change
 
     const fetchData = async () => {
         setLoading(true);
@@ -51,6 +52,9 @@ export default function Dashboard() {
             }
             if (filterGS.trim()) {
                 query = query.ilike('gs_division', `%${filterGS}%`);
+            }
+            if (filterGender) {
+                query = query.eq('gender', filterGender);
             }
 
             const { data } = await query.limit(50);
@@ -88,16 +92,34 @@ export default function Dashboard() {
         }
     };
 
-    const exportToCSV = async () => {
+    const exportToCSV = async (filtered: boolean = false) => {
         try {
-            // Fetch all households with family members
-            const { data: householdsData, error } = await supabase
+            // Build query
+            let query = supabase
                 .from('households')
                 .select(`
                     *,
                     family_members (*)
                 `)
                 .order('created_at', { ascending: false });
+
+            // Apply Filters if requested
+            if (filtered) {
+                if (searchQuery.trim()) {
+                    query = query.or(`head_full_name.ilike.%${searchQuery}%,nic_number.ilike.%${searchQuery}%,phone_primary.ilike.%${searchQuery}%`);
+                }
+                if (filterIncome) {
+                    query = query.eq('monthly_income_range', filterIncome);
+                }
+                if (filterGS.trim()) {
+                    query = query.ilike('gs_division', `%${filterGS}%`);
+                }
+                if (filterGender) {
+                    query = query.eq('gender', filterGender);
+                }
+            }
+
+            const { data: householdsData, error } = await query;
 
             if (error) throw error;
 
@@ -108,7 +130,7 @@ export default function Dashboard() {
 
             // Build CSV with all household and family member details
             const headers = [
-                'Head Name', 'Address', 'GS Division', 'Continent', 'NIC', 'DOB', 'Age',
+                'Head Name', 'Address', 'GS Division', 'Head Gender', 'Continent', 'NIC', 'DOB', 'Age',
                 'Phone Primary', 'Phone Secondary', 'Education', 'Occupation', 'Income Range',
                 'Marital Status', 'Housing Status', 'House Structure',
                 'Bank Account Name', 'Bank Account Number', 'Bank Name', 'Bank Branch',
@@ -130,6 +152,7 @@ export default function Dashboard() {
                         hh.head_full_name || '',
                         hh.address || '',
                         hh.gs_division || '',
+                        hh.gender || '',
                         hh.continent || '',
                         hh.nic_number || '',
                         hh.date_of_birth || '',
@@ -170,6 +193,7 @@ export default function Dashboard() {
                             hh.head_full_name || '',
                             hh.address || '',
                             hh.gs_division || '',
+                            hh.gender || '',
                             hh.continent || '',
                             hh.nic_number || '',
                             hh.date_of_birth || '',
@@ -224,7 +248,7 @@ export default function Dashboard() {
             const link = document.createElement('a');
             const url = URL.createObjectURL(blob);
             link.setAttribute('href', url);
-            link.setAttribute('download', `Census_Data_${new Date().toISOString().split('T')[0]}.csv`);
+            link.setAttribute('download', `${filtered ? 'Filtered' : 'Full'}_Census_Data_${new Date().toISOString().split('T')[0]}.csv`);
             link.style.visibility = 'hidden';
             document.body.appendChild(link);
             link.click();
@@ -408,11 +432,18 @@ export default function Dashboard() {
                 <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Admin Dashboard</h1>
                 <div className="flex gap-3">
                     <Button
-                        onClick={exportToCSV}
+                        onClick={() => exportToCSV(false)}
                         variant="outline"
                         className="gap-2 bg-green-50 text-green-700 border-green-300 hover:bg-green-100"
                     >
-                        📥 Export CSV
+                        📥 Export All
+                    </Button>
+                    <Button
+                        onClick={() => exportToCSV(true)}
+                        variant="outline"
+                        className="gap-2 bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
+                    >
+                        🔍 Export Filtered
                     </Button>
                     <Button
                         onClick={() => document.getElementById('csv-upload')?.click()}
@@ -505,6 +536,19 @@ export default function Dashboard() {
                                 <option value="30,000 - 45,000">30,000 - 45,000</option>
                                 <option value="45,000 - 60,000">45,000 - 60,000</option>
                                 <option value="Above 60,000">Above 60,000</option>
+                            </select>
+                        </div>
+
+                        {/* Gender Filter */}
+                        <div>
+                            <select
+                                className="flex h-11 w-full rounded-lg border border-input bg-white px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 appearance-none shadow-sm hover:border-slate-400 transition-colors"
+                                value={filterGender}
+                                onChange={(e) => setFilterGender(e.target.value)}
+                            >
+                                <option value="">All Genders</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
                             </select>
                         </div>
 

@@ -4,6 +4,7 @@ export type Household = {
     head_full_name: string;
     address: string;
     gs_division: string;
+    gender?: 'Male' | 'Female';
     continent?: string;
     nic_number: string;
     date_of_birth?: string;

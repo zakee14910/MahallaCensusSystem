@@ -38,6 +38,16 @@ export function HeadOfHousehold() {
                     {errors.nic_number && <p className="text-red-500 text-xs">{errors.nic_number.message}</p>}
                 </div>
 
+                <div className="space-y-2">
+                    <Label htmlFor="gender">Gender</Label>
+                    <Select id="gender" {...register('gender', { required: "Gender is required" })}>
+                        <option value="">Select Gender</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                    </Select>
+                    {errors.gender && <p className="text-red-500 text-xs">{errors.gender.message}</p>}
+                </div>
+
                 <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-2">
                         <Label htmlFor="date_of_birth">Date of Birth</Label>
@@ -51,6 +61,19 @@ export function HeadOfHousehold() {
                 </div>
 
                 <div className="space-y-2">
+                    <Label htmlFor="continent">Continent/Area</Label>
+                    <Select id="continent" {...register('continent')}>
+                        <option value="">Select Area</option>
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                        <option value="5">5</option>
+                        <option value="6">6</option>
+                    </Select>
+                </div>
+
+                <div className="space-y-2">
                     <Label htmlFor="phone_primary">Phone Number (WhatsApp/Primary)</Label>
                     <Input id="phone_primary" {...register('phone_primary', { required: "Phone is required" })} />
                     {errors.phone_primary && <p className="text-red-500 text-xs">{errors.phone_primary.message}</p>}
@@ -59,26 +82,6 @@ export function HeadOfHousehold() {
                 <div className="space-y-2">
                     <Label htmlFor="phone_secondary">Secondary Phone Number</Label>
                     <Input id="phone_secondary" {...register('phone_secondary')} />
-                </div>
-
-                {/* GS Division and Continent */}
-                <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-2">
-                        <Label htmlFor="gs_division">GS Division *</Label>
-                        <Select id="gs_division" {...register('gs_division', { required: "GS Division is required" })}>
-                            <option value="">Select GS Division</option>
-                            <option value="Mutur">Mutur</option>
-                            <option value="Echchilampattai">Echchilampattai</option>
-                            <option value="Periyapalam">Periyapalam</option>
-                            <option value="Kinniya">Kinniya</option>
-                            <option value="Kuchchaveli">Kuchchaveli</option>
-                        </Select>
-                        {errors.gs_division && <p className="text-red-500 text-xs">{errors.gs_division.message}</p>}
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="continent">Continent/Area</Label>
-                        <Input id="continent" {...register('continent')} />
-                    </div>
                 </div>
 
                 <div className="space-y-2">

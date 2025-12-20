@@ -11,7 +11,7 @@ export function AssetsAndReligious() {
 
             {/* Assets */}
             <div className="space-y-4">
-                <h3 className="text-lg font-medium border-b pb-2">5. Assets & Facilities</h3>
+                <h3 className="text-lg font-medium border-b pb-2">4. Assets & Facilities</h3>
 
                 <div className="space-y-2">
                     <p className="text-sm font-medium">Vehicle Details (Tick all that you own)</p>
@@ -73,7 +73,7 @@ export function AssetsAndReligious() {
 
             {/* Religious & General */}
             <div className="space-y-4">
-                <h3 className="text-lg font-medium border-b pb-2">6. Religious & General</h3>
+                <h3 className="text-lg font-medium border-b pb-2">5. Religious & General</h3>
 
                 <div className="space-y-2">
                     <p className="text-sm font-medium">Muslim since birth?</p>
@@ -110,7 +110,7 @@ export function AssetsAndReligious() {
 
             {/* Declaration */}
             <div className="space-y-4">
-                <h3 className="text-lg font-medium border-b pb-2">7. Declaration</h3>
+                <h3 className="text-lg font-medium border-b pb-2">6. Declaration</h3>
                 <label className="flex items-center space-x-2 p-4 bg-slate-50 border border-slate-200 rounded-md">
                     <Checkbox {...register('declaration_confirmed', { required: "You must confirm this declaration" })} />
                     <span className="font-medium text-slate-900">I certify that the information provided above is true and correct.</span>

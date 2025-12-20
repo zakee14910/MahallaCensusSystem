@@ -9,6 +9,7 @@ create table households (
   head_full_name text not null,
   address text not null,
   gs_division text not null,
+  gender text check (gender in ('Male', 'Female')),
   continent text,
   nic_number text not null,
   date_of_birth date,
